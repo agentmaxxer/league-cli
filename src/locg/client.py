@@ -135,11 +135,18 @@ class LOCGClient:
         try:
             profile_dir = str(playwright_profile_dir())
             headless, extra_args = _browser_mode()
+            # A visible window already sends real Chrome's own user-agent. Overriding
+            # it there pins a version that goes stale when Chrome updates itself, and
+            # Cloudflare blocks the mismatch with the client hints (403 on every
+            # call, 2026-12-17). Only headless needs a normal user-agent swapped in.
+            launch_kwargs = {}
+            if headless or os.environ.get("LOCG_USER_AGENT"):
+                launch_kwargs["user_agent"] = _user_agent()
             self._context = self._playwright_instance.chromium.launch_persistent_context(
                 user_data_dir=profile_dir,
                 channel="chrome",
                 headless=headless,
-                user_agent=_user_agent(),
+                **launch_kwargs,
                 args=[
                     "--disable-blink-features=AutomationControlled",
                     "--no-first-run",

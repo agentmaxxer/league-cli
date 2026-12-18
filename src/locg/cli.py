@@ -467,6 +467,16 @@ def _dispatch(args: argparse.Namespace, get_client: Callable[[], LOCGClient]) ->
             except ValueError as e:
                 _fail(str(e))
         result = cmd_add(get_client(), args.list, args.comic_id, grade=grade, price=price)
+        if isinstance(result, dict) and (result.get("type") == "error" or "error" in result):
+            # League's own refusal (e.g. "Something went wrong") is a failed
+            # add, not a result: exit non-zero so batch marks the line ok=false.
+            _fail(
+                "Add failed: "
+                + str(result.get("error") or result.get("text") or "unknown error")
+                + " (if this repeats, the session may be stale: run 'locg login')",
+                1,
+                result,
+            )
         if isinstance(result, dict) and result.get("status") == "partial":
             _fail(
                 f"Comic added but details not saved: {result.get('details_error', 'unknown')}",

@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0+kc.4] - 2026-12-18 (fork)
+
+- A visible (non-headless) Chrome window now keeps Chrome's own user-agent.
+  The pinned user-agent went stale when Chrome updated itself, and Cloudflare
+  answered every call with 403 because it no longer matched the browser's
+  client hints. Headless runs still swap in a normal user-agent, and
+  `LOCG_USER_AGENT` still overrides both.
+- `add` treats League's own `{"type": "error"}` reply as a failure: exit code 1,
+  and `batch` marks the line `"ok": false`. Before, a refused add (for example
+  "Something went wrong" from a dead session) was reported as `"ok": true`.
+- `add` logs in again once from the saved credentials and retries when the
+  list move is refused, since a session cookie that is present but dead
+  server-side passes the local login check.
+
 ## [0.2.0+kc.3] - 2026-11-02 (fork)
 
 - `check` and `comic` on a variant id now report that variant's own `id` and

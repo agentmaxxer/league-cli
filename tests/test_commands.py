@@ -900,12 +900,44 @@ def test_cmd_add_move_failure_http200_app_error_does_not_call_details(mock_clien
     move_resp.json.return_value = {"type": "error", "text": "Already in list."}
     move_resp.status_code = 200
     mock_client.post.return_value = move_resp
+    mock_client._try_env_login.return_value = False  # no saved credentials
 
     result = cmd_add(mock_client, "collection", 12345, grade="8.5")
 
     # Only one POST — the move. Details must not be called.
     assert mock_client.post.call_count == 1
     assert result == {"type": "error", "text": "Already in list."}
+
+
+def test_cmd_add_relogs_in_and_retries_when_move_is_refused(mock_client):
+    """A dead session answers the move with type=error; log in again once and retry."""
+    refused = MagicMock()
+    refused.json.return_value = {"type": "error", "text": "Something went wrong. Please try again later."}
+    refused.status_code = 200
+    accepted = MagicMock()
+    accepted.json.return_value = {"type": "success", "text": "This comic has been added."}
+    accepted.status_code = 200
+    mock_client.post.side_effect = [refused, accepted]
+    mock_client._try_env_login.return_value = True
+
+    result = cmd_add(mock_client, "read", 12345)
+
+    mock_client._try_env_login.assert_called_once()
+    assert mock_client.post.call_count == 2
+    assert result["type"] == "success"
+
+
+def test_cmd_add_still_refused_after_relogin_returns_the_error(mock_client):
+    refused = MagicMock()
+    refused.json.return_value = {"type": "error", "text": "Something went wrong. Please try again later."}
+    refused.status_code = 200
+    mock_client.post.return_value = refused
+    mock_client._try_env_login.return_value = True
+
+    result = cmd_add(mock_client, "collection", 12345, price="5")
+
+    assert mock_client.post.call_count == 2  # one retry, no details call
+    assert result["type"] == "error"
 
 
 # --- cmd_update tests ---

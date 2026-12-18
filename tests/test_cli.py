@@ -253,6 +253,24 @@ def test_cli_add_partial_success_exits_1(monkeypatch, capsys):
     assert "Comic added but details not saved" in captured.err
 
 
+def test_cli_add_refused_by_league_exits_1(monkeypatch, capsys):
+    """League's own type=error reply is a failed add: exit 1, never a quiet success."""
+    from unittest.mock import MagicMock, patch
+
+    def fake_cmd_add(client, list_name, comic_id, grade=None, price=None):
+        return {"modal": 0, "text": "Something went wrong. Please try again later.", "type": "error"}
+
+    monkeypatch.setattr("locg.cli.cmd_add", fake_cmd_add)
+    with patch("locg.cli.LOCGClient") as MockClient:
+        MockClient.return_value.close = MagicMock()
+        monkeypatch.setattr(sys, "argv", ["locg", "add", "collection", "12345", "--price", "5"])
+        with pytest.raises(SystemExit) as exc:
+            main()
+    assert exc.value.code == 1
+    captured = capsys.readouterr()
+    assert "Add failed: Something went wrong" in captured.err
+
+
 def test_cli_add_rejects_bogus_grade(monkeypatch, capsys):
     from unittest.mock import patch
     with patch("locg.cli.LOCGClient"):

@@ -920,15 +920,29 @@ def cmd_add(
         return {"error": "--grade and --price are only valid when adding to collection"}
 
     # Step 1: add to list
-    move_resp, parsed_move = _post_json_with_retry(
-        client,
-        "/comic/my_list_move",
-        data={
-            "comic_id": comic_id,
-            "list_id": LIST_IDS[list_name],
-            "action_id": 1,
-        },
-    )
+    def _move():
+        return _post_json_with_retry(
+            client,
+            "/comic/my_list_move",
+            data={
+                "comic_id": comic_id,
+                "list_id": LIST_IDS[list_name],
+                "action_id": 1,
+            },
+        )
+
+    move_resp, parsed_move = _move()
+    # A session cookie that is present but dead server-side passes
+    # require_auth (no HTTP call there) and League answers the move with a
+    # generic {"type": "error"}. Log in again from saved credentials once and
+    # retry before reporting the failure.
+    if (
+        parsed_move is not None
+        and parsed_move.get("status") != "ok"
+        and parsed_move.get("type") != "success"
+        and client._try_env_login()
+    ):
+        move_resp, parsed_move = _move()
     if parsed_move is None:
         # Two consecutive non-JSON responses — surface a clean error
         # rather than letting the JSONDecodeError abort the batch.
